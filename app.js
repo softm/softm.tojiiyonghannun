@@ -1,3 +1,4 @@
+import {openLinkActions} from './link-actions-0.4.46.js';
 import {buildReportModel} from "./report-model.js?v=20261013-12";
 import {addHistoryItem, filterHistoryItems, parseHistory, shouldShowRecentHistory} from "./history-model.js?v=20261012-9";
 import {buildParcelShareUrl, parseParcelShareUrl} from "./share-model.js?v=20261013-15";
@@ -822,24 +823,7 @@ async function shareSelectedParcel() {
   if (!selectedItem) return;
   const address = selectedData?.address || selectedItem.parcelAddress || selectedItem.primaryAddress || `PNU ${selectedItem.pnu}`;
   const url = buildParcelShareUrl(window.location.href, {...selectedItem, parcelAddress: address});
-  const shareData = {title: `토지이용한눈 · ${address}`, text: `${address} 토지이용계획 열람 요약`, url};
-  try {
-    if (typeof navigator.share === "function") {
-      await navigator.share(shareData);
-      showShareFeedback("공유 완료");
-      return;
-    }
-    await writeClipboardText(url);
-    showShareFeedback("링크 복사됨");
-  } catch (error) {
-    if (error?.name === "AbortError") return;
-    try {
-      await writeClipboardText(url);
-      showShareFeedback("링크 복사됨");
-    } catch {
-      setStatus("공유 링크를 복사하지 못했습니다.", "error");
-    }
-  }
+  openLinkActions(document, {title: `토지이용한눈 · ${address}`, url: String(url)});
 }
 
 function renderZoneList(target, zones) {
