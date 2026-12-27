@@ -601,3 +601,8 @@ body:has(.bottom-adfit:not([hidden]) .bottom-adfit__panel[hidden]) { padding-bot
 .map-toolbar-actions > button{flex-shrink:0;min-width:44px;min-height:44px;box-sizing:border-box}
 .map-toolbar-actions{flex-wrap:wrap;gap:6px}.map-mode-switch{max-width:100%}
 }
+
+/* hannun-map-web 0.4.51 · compact navigation · ae0521b916c0b05d338ac2fd3d222d359b23f4e1 */
+.document-links .document-link{min-width:0;min-height:44px;overflow-wrap:anywhere}
+.document-links .document-link__copy{min-width:0}
+@media(max-width:360px){.document-links{grid-template-columns:minmax(0,1fr);gap:6px}}
