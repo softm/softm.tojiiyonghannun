@@ -1,3 +1,4 @@
+import {createResultFit} from './explore-0.4.47.js';
 import {openLinkActions} from './link-actions-0.4.46.js';
 import {buildReportModel} from "./report-model.js?v=20261013-12";
 import {addHistoryItem, filterHistoryItems, parseHistory, shouldShowRecentHistory} from "./history-model.js?v=20261012-9";
@@ -918,6 +919,7 @@ function ensureParcelMap() {
   mapHybridLayer = new TileLayer({source: new XYZ({...sourceOptions, url: "https://xdworld.vworld.kr/2d/Hybrid/service/{z}/{x}/{y}.png"})});
   mapSelectionSource = new VectorSource();
   mapMarkerSource = new VectorSource();
+  for (const type of ["pointerdown","wheel"]) elements.interactiveMap.addEventListener(type,cancelParcelFit,{passive:true});
   parcelMap = new OLMap({
     target: elements.interactiveMap,
     layers: [
@@ -975,6 +977,7 @@ function drawMapSelection(item, rawFeature, {fit = true} = {}) {
 }
 
 async function loadMapCandidate(item) {
+  cancelParcelFit();
   setMapSelectionCopy(item, {loading: true});
   elements.mapSearchResults.hidden = true;
   try {
@@ -1006,7 +1009,14 @@ function renderMapSearchResults(items) {
   });
 }
 
+let parcelFit, fitRevision = 0;
+function cancelParcelFit() {
+  fitRevision++;
+  parcelFit?.cancel();
+}
 async function searchInMap(query) {
+  cancelParcelFit();
+  const revision = fitRevision;
   mapSearchController?.abort();
   mapSearchController = new AbortController();
   elements.mapSearchButton.disabled = true;
@@ -1014,6 +1024,16 @@ async function searchInMap(query) {
   try {
     const payload = await requestAddressSearch(query, mapSearchController.signal);
     renderMapSearchResults(payload.items || []);
+    if (revision === fitRevision && parcelMap) {
+      parcelFit ??= createResultFit(elements.interactiveMap, ({center,zoom}) => {
+        const view = parcelMap.getView();
+        view.cancelAnimations();
+        view.setCenter(fromLonLat([center.lng,center.lat]));
+        view.setZoom(zoom);
+      }, {minZoom:6,maxZoom:18,padding:140});
+      parcelFit.request((payload.items || []).filter(r=>r.latitude && r.longitude)
+        .map(r=>({lat:Number(r.latitude),lng:Number(r.longitude)})));
+    }
   } catch (error) {
     if (error.name !== "AbortError") {
       elements.mapSearchResults.replaceChildren(createElement("p", "map-search-empty", error.message));
@@ -1026,6 +1046,7 @@ async function searchInMap(query) {
 }
 
 async function chooseMapPoint([longitude, latitude]) {
+  cancelParcelFit();
   mapClickController?.abort();
   mapClickController = new AbortController();
   mapSelectedItem = null;
@@ -1128,6 +1149,7 @@ function openMap({initialItem = null, query = ""} = {}) {
 }
 
 function closeMap() {
+  cancelParcelFit();
   mapLocationRequestId += 1;
   setCurrentLocationButton(false);
   mapSearchController?.abort();

@@ -18,6 +18,7 @@ const publicFiles = [
   "sources.html",
   "adfit-config.js",
   "adfit.js",
+  "explore-0.4.47.js",
   "link-actions-0.4.46.js",
   "app.js",
   "account-client.mjs",
