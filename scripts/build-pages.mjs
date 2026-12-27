@@ -20,6 +20,7 @@ const publicFiles = [
   "adfit.js",
   "explore-0.4.47.js",
   "link-actions-0.4.46.js",
+  "region-fallback-0.4.56.js",
   "location-help-0.4.55.js",
   "app.js",
   "account-client.mjs",

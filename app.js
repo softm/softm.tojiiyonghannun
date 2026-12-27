@@ -1,3 +1,4 @@
+import {createRegionFallback} from './region-fallback-0.4.56.js';
 import {createResultFit} from './explore-0.4.47.js';
 import {openLinkActions} from './link-actions-0.4.46.js';
 import {buildReportModel} from "./report-model.js?v=20261013-12";
@@ -931,6 +932,7 @@ function ensureParcelMap() {
     ],
     view: new View({center: fromLonLat([126.978, 37.5665]), zoom: 12, minZoom: 6, maxZoom: 19})
   });
+  getParcelRecovery();
   parcelMap.once("rendercomplete", () => setMapLoading(false));
   parcelMap.on("singleclick", (event) => void chooseMapPoint(toLonLat(event.coordinate)));
   setMapLayer("satellite");
@@ -1074,10 +1076,23 @@ function setCurrentLocationButton(loading) {
   elements.currentLocation.querySelector("span").textContent = loading ? "위치 확인 중" : "현재 위치";
 }
 
+let parcelRecovery,parcelReason;
+function getParcelRecovery(){
+ return parcelRecovery??=createRegionFallback({
+  site:'tojiiyonghannun',host:elements.interactiveMap,enabled:()=>elements.mapDialog.open,
+  read:()=>{const view=parcelMap.getView(),[lng,lat]=toLonLat(view.getCenter());return {lat,lng,zoom:view.getZoom()}},
+  retry:locateCurrentPosition,help:()=>import('./location-help-0.4.55.js').then(m=>m.showLocationHelp(parcelReason,{retry:locateCurrentPosition})),
+  move:({lat,lng,zoom,label})=>{
+   cancelParcelFit();parcelMap.getView().setCenter(fromLonLat([lng,lat]));parcelMap.getView().setZoom(zoom);
+   elements.mapSelectionTitle.textContent=label;elements.mapSelectionHint.textContent='지도를 눌러 필지를 선택하세요.'
+  }
+ })
+}
 async function locateCurrentPosition() {
+  const token=getParcelRecovery().begin();
   elements.mapSearchInput?.blur();
   if (!navigator.geolocation) {
-    void import('./location-help-0.4.55.js').then(({showLocationHelp})=>showLocationHelp({reason:'unsupported'},{retry:()=>locateCurrentPosition()})).catch(()=>{});
+    parcelReason={reason:'unsupported'};getParcelRecovery().restore(token);
     elements.mapSelectionTitle.textContent = "현재 위치를 사용할 수 없어요";
     elements.mapSelectionHint.textContent = "이 브라우저는 위치정보 기능을 지원하지 않습니다.";
     return;
@@ -1116,7 +1131,7 @@ async function locateCurrentPosition() {
     elements.mapSelectionTitle.textContent = "현재 위치를 확인하지 못했어요";
     elements.mapCoordinate.textContent = "";
     elements.mapSelectionHint.textContent = currentLocationErrorMessage(error);
-    void import('./location-help-0.4.55.js').then(({showLocationHelp})=>showLocationHelp(error,{retry:()=>locateCurrentPosition()})).catch(()=>{});
+    parcelReason=error;getParcelRecovery().restore(token);
     elements.mapSelectParcel.disabled = true;
     setCurrentLocationButton(false);
   }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 30000});
@@ -1286,6 +1301,7 @@ elements.mapDialog.addEventListener("click", (event) => {
   if (event.target === elements.mapDialog) closeMap();
 });
 elements.mapDialog.addEventListener("close", () => {
+  parcelRecovery?.cancel();
   mapLocationRequestId += 1;
   setCurrentLocationButton(false);
   mapSearchController?.abort();
