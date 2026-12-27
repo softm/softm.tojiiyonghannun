@@ -1077,6 +1077,7 @@ function setCurrentLocationButton(loading) {
 async function locateCurrentPosition() {
   elements.mapSearchInput?.blur();
   if (!navigator.geolocation) {
+    void import('./location-help-0.4.55.js').then(({showLocationHelp})=>showLocationHelp({reason:'unsupported'},{retry:()=>locateCurrentPosition()})).catch(()=>{});
     elements.mapSelectionTitle.textContent = "현재 위치를 사용할 수 없어요";
     elements.mapSelectionHint.textContent = "이 브라우저는 위치정보 기능을 지원하지 않습니다.";
     return;
@@ -1115,6 +1116,7 @@ async function locateCurrentPosition() {
     elements.mapSelectionTitle.textContent = "현재 위치를 확인하지 못했어요";
     elements.mapCoordinate.textContent = "";
     elements.mapSelectionHint.textContent = currentLocationErrorMessage(error);
+    void import('./location-help-0.4.55.js').then(({showLocationHelp})=>showLocationHelp(error,{retry:()=>locateCurrentPosition()})).catch(()=>{});
     elements.mapSelectParcel.disabled = true;
     setCurrentLocationButton(false);
   }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 30000});
