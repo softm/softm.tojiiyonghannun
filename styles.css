@@ -593,3 +593,11 @@ body:has(.bottom-adfit:not([hidden]) .bottom-adfit__panel[hidden]) { padding-bot
   body:has(.bottom-adfit:not([hidden]) .bottom-adfit__panel[hidden]) { padding-bottom: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .bottom-adfit * { scroll-behavior: auto; } }
+
+/* softm/hannun-map-web v0.4.49 · b19fe4d88fd69ad1fbbc5f90716c22fd65f4dc9d · src/ui.css (host selectors) */
+#currentLocation svg{color:var(--hn-locate-color,#1565c0)}
+.map-mode-switch [data-map-layer]:not(.active){color:var(--hn-layers-color,#076e87)}
+@media(max-width:1000px){
+.map-toolbar-actions > button{flex-shrink:0;min-width:44px;min-height:44px;box-sizing:border-box}
+.map-toolbar-actions{flex-wrap:wrap;gap:6px}.map-mode-switch{max-width:100%}
+}
