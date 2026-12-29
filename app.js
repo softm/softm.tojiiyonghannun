@@ -16,6 +16,8 @@ import {
   usesDirectBrowserApi
 } from "./browser-api.js?v=20261013-10";
 
+// The address form also works if the optional map CDN is offline.
+const ol = globalThis.ol || {layer:{},source:{},geom:{},format:{},proj:{},style:{}};
 const {Map: OLMap, View, Feature} = ol;
 const TileLayer = ol.layer.Tile;
 const VectorLayer = ol.layer.Vector;
@@ -163,12 +165,12 @@ let landRegisterController;
 let selectedLandRegisterRecord = null;
 let landRegisterInitializationPromise = Promise.resolve();
 
-const mapGeoJson = new GeoJSON();
-const mapBoundaryStyle = [
+const mapGeoJson = GeoJSON ? new GeoJSON() : null;
+const mapBoundaryStyle = !Style ? [] : [
   new Style({stroke: new Stroke({color: "rgba(255,255,255,.96)", width: 9})}),
   new Style({fill: new Fill({color: "rgba(245,29,118,.22)"}), stroke: new Stroke({color: "#f51d76", width: 5})})
 ];
-const mapMarkerStyle = new Style({
+const mapMarkerStyle = !Style ? null : new Style({
   image: new CircleStyle({radius: 9, fill: new Fill({color: "#f51d76"}), stroke: new Stroke({color: "#fff", width: 3})})
 });
 
@@ -370,7 +372,9 @@ function renderSearchResults(items, query) {
 
 async function searchAddress(query, {autoSelectAddress = ""} = {}) {
   searchController?.abort();
-  searchController = new AbortController();
+  const pending = new AbortController();
+  searchController = pending;
+  elements.status.setAttribute('role','status');
   closeHistoryAutocomplete();
   setSearchViewMode("active");
   setSearchLoading(true);
@@ -381,7 +385,8 @@ async function searchAddress(query, {autoSelectAddress = ""} = {}) {
   elements.results.hidden = true;
   elements.summary.hidden = true;
   try {
-    const payload = await requestAddressSearch(query, searchController.signal);
+    const payload = await requestAddressSearch(query, pending.signal);
+    if (pending !== searchController || pending.signal.aborted) return;
     if(autoSelectAddress){
       const target=autoSelectAddress.replace(/\s+/g," ").trim();
       const match=(payload.items||[]).find(item=>[item.parcelAddress,item.primaryAddress].some(address=>String(address||"").replace(/\s+/g," ").trim()===target));
@@ -391,10 +396,20 @@ async function searchAddress(query, {autoSelectAddress = ""} = {}) {
     setStatus(payload.partial ? "일부 주소 검색 결과만 표시했습니다." : "");
   } catch (error) {
     if (error.name === "AbortError") return;
+    if (pending !== searchController) return;
     elements.results.hidden = true;
-    setStatus(error.message, "error");
+    setStatus(error.message || "주소 검색 서비스에 연결하지 못했습니다.", "error");
+    const retry = document.createElement("button");
+    retry.type = "button";retry.textContent = "주소 다시 검색";retry.id = "retryAddress";
+    retry.onclick = () => {
+      const next = elements.input.value.trim() || query;
+      elements.input.value = next;
+      searchAddress(next, {autoSelectAddress:next===query?autoSelectAddress:""});
+    };
+    elements.status.append(" ",retry);
+    elements.input.focus({preventScroll:true});
   } finally {
-    setSearchLoading(false);
+    if (pending === searchController) setSearchLoading(false);
   }
 }
 
@@ -1138,6 +1153,10 @@ async function locateCurrentPosition() {
 }
 
 function openMap({initialItem = null, query = ""} = {}) {
+  if (!OLMap) {
+    setStatus("지도 모듈을 불러오지 못했습니다. 주소 검색은 계속 사용할 수 있습니다.", "error");
+    return;
+  }
   const longitude = Number(initialItem?.longitude);
   const latitude = Number(initialItem?.latitude);
   const hasInitialItem = initialItem && Number.isFinite(longitude) && Number.isFinite(latitude);

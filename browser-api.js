@@ -203,7 +203,11 @@ async function directAddressSearch(query, signal) {
   const resolvedPlaces = await Promise.allSettled(placeCandidates.map((candidate) => resolvePlaceCandidate(candidate, signal)));
   const placeResults = resolvedPlaces.filter((result) => result.status === "fulfilled").map((result) => result.value);
   if (!addressResults.length && settled[2].status === "rejected") {
-    throw new Error("주소 검색 서비스에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    const reason = settled.find(item=>item.reason?.message)?.reason;
+    if (/인증|등록|도메인|허용/.test(reason?.message||"") && !/연결에 실패/.test(reason.message)) {
+      throw new Error("주소 검색 서비스의 도메인 또는 인증 설정을 확인해야 합니다. 입력한 주소는 유지됩니다.");
+    }
+    throw new Error("주소 검색 서비스에 연결하지 못했습니다. 입력한 주소로 다시 시도해 주세요.");
   }
   return {
     items: mergeSearchItems([...addressResults, placeResults]),
