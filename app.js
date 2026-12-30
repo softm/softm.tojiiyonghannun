@@ -1,3 +1,4 @@
+import {mountHannunFilter} from './required-filter-0.4.64.js';
 import {createRegionFallback} from './region-fallback-0.4.56.js';
 import {createResultFit} from './explore-0.4.47.js';
 import {openLinkActions} from './link-actions-0.4.46.js';
@@ -343,7 +344,18 @@ function createElement(tag, className, text) {
   return node;
 }
 
+let matchType='', lastSearch=null;
+mountHannunFilter({host:document.querySelector('#searchForm .search-support'),title:'필지 검색 필터',
+ fields:[{key:'type',label:'검색 결과 유형',options:[['','전체'],['road','도로명'],['parcel','지번'],['place','건물명']]}],
+ read:()=>({type:matchType}),
+ apply:({type})=>{
+   matchType=type;
+   if(lastSearch&&!elements.results.hidden)renderSearchResults(lastSearch.items,lastSearch.query);
+ }
+});
 function renderSearchResults(items, query) {
+  lastSearch={items,query};
+  if(matchType)items=items.filter(item=>item.matchTypes.includes(matchType));
   globalThis.TojiIyongAds?.hide("searchResults");
   ["resultList1","resultList2","resultList3","resultList4"].forEach(id=>document.getElementById(id).replaceChildren());
   elements.results.hidden = false;
