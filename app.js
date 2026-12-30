@@ -344,18 +344,25 @@ function createElement(tag, className, text) {
   return node;
 }
 
-let matchType='', lastSearch=null;
+let matchType='', lastSearch=null, lastMapSearch=null;
+function matchingParcels(items) {
+  return matchType ? items.filter(item => item.matchTypes?.includes(matchType)) : items;
+}
 mountHannunFilter({host:document.querySelector('#searchForm .search-support'),title:'필지 검색 필터',
  fields:[{key:'type',label:'검색 결과 유형',options:[['','전체'],['road','도로명'],['parcel','지번'],['place','건물명']]}],
  read:()=>({type:matchType}),
  apply:({type})=>{
    matchType=type;
+   if(lastMapSearch&&!elements.mapSearchResults.hidden){
+     cancelParcelFit();
+     displayMapMatches(lastMapSearch,fitRevision);
+   }
    if(lastSearch&&!elements.results.hidden)renderSearchResults(lastSearch.items,lastSearch.query);
  }
 });
 function renderSearchResults(items, query) {
   lastSearch={items,query};
-  if(matchType)items=items.filter(item=>item.matchTypes.includes(matchType));
+  items=matchingParcels(items);
   globalThis.TojiIyongAds?.hide("searchResults");
   ["resultList1","resultList2","resultList3","resultList4"].forEach(id=>document.getElementById(id).replaceChildren());
   elements.results.hidden = false;
@@ -1043,16 +1050,9 @@ function cancelParcelFit() {
   fitRevision++;
   parcelFit?.cancel();
 }
-async function searchInMap(query) {
-  cancelParcelFit();
-  const revision = fitRevision;
-  mapSearchController?.abort();
-  mapSearchController = new AbortController();
-  elements.mapSearchButton.disabled = true;
-  elements.mapSearchButton.textContent = "검색 중";
-  try {
-    const payload = await requestAddressSearch(query, mapSearchController.signal);
-    renderMapSearchResults(payload.items || []);
+function displayMapMatches(items,revision) {
+    const rows = matchingParcels(items);
+    renderMapSearchResults(rows);
     if (revision === fitRevision && parcelMap) {
       parcelFit ??= createResultFit(elements.interactiveMap, ({center,zoom}) => {
         const view = parcelMap.getView();
@@ -1060,9 +1060,23 @@ async function searchInMap(query) {
         view.setCenter(fromLonLat([center.lng,center.lat]));
         view.setZoom(zoom);
       }, {minZoom:6,maxZoom:18,padding:140});
-      parcelFit.request((payload.items || []).filter(r=>r.latitude && r.longitude)
+      parcelFit.request(rows.filter(r=>r.latitude && r.longitude)
         .map(r=>({lat:Number(r.latitude),lng:Number(r.longitude)})));
     }
+}
+async function searchInMap(query) {
+  cancelParcelFit();
+  const revision = fitRevision;
+  mapSearchController?.abort();
+  const pending = mapSearchController = new AbortController();
+  lastMapSearch=null;
+  elements.mapSearchButton.disabled = true;
+  elements.mapSearchButton.textContent = "검색 중";
+  try {
+    const payload = await requestAddressSearch(query, pending.signal);
+    if (pending.signal.aborted || pending !== mapSearchController) return;
+    lastMapSearch = payload.items || [];
+    displayMapMatches(lastMapSearch,revision);
   } catch (error) {
     if (error.name !== "AbortError") {
       elements.mapSearchResults.replaceChildren(createElement("p", "map-search-empty", error.message));
